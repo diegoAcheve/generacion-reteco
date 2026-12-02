@@ -1,0 +1,6 @@
+openai>=1.30
+bert-score>=0.3.13
+rouge-score>=0.1.2
+nltk>=3.8
+tqdm>=4.66
+python-dotenv>=1.0
