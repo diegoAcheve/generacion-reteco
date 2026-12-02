@@ -14,6 +14,7 @@ y el identificador oficial de cada turno es "<conv_id>_turn_<turn_id>".
 """
 
 import json
+from functools import lru_cache
 from pathlib import Path
 
 DOMAINS = [
@@ -41,6 +42,7 @@ def load_benchmark(data_root: str | Path, domain: str, split: str) -> list[dict]
         return json.load(f)
 
 
+@lru_cache(maxsize=2)
 def load_corpus(data_root: str | Path, domain: str) -> dict[str, str]:
     """doc_id -> content para todo el corpus del dominio."""
     corpus = {}
