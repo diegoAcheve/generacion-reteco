@@ -89,6 +89,54 @@ Todos los scripts aceptan `--help`. El juez también funciona con vLLM o
 llama.cpp (`--backend vllm|llamacpp --judge-model <modelo>`); se recomienda un
 modelo más grande como juez si el hardware lo permite.
 
+## Concurrencia y dos modelos (vLLM / DGX Spark)
+
+`generate.py` y `eval_judge.py` usan `AsyncOpenAI` con un semáforo: lanzan
+hasta `--concurrency` peticiones en vuelo, escriben cada resultado en cuanto
+termina y pueden reanudarse con `--resume`. Eso es lo que satura el batching
+continuo de vLLM; el cuello de botella deja de ser el cliente y pasa a ser el
+servidor.
+
+`--base-url` permite apuntar generador y juez a puertos distintos sin tocar
+`VLLM_BASE_URL`:
+
+```bash
+# generador Qwen en :8000 (muchas secuencias)
+python scripts/generate.py --in outputs/prompts_2b_train.jsonl \
+    --out outputs/answers_2b_train.jsonl \
+    --backend vllm --model Qwen/Qwen3.8-27B \
+    --chat-template-args '{"enable_thinking": false}' \
+    --base-url http://spark:8000/v1 --concurrency 16
+
+# juez gpt-oss-120b en :8001 (reasoning bajo, respuestas cortas)
+python scripts/eval_judge.py --answers outputs/answers_2b_train.jsonl \
+    --prompts outputs/prompts_2b_train.jsonl \
+    --backend vllm --judge-model gpt-oss-120b \
+    --base-url http://spark:8001/v1 --concurrency 8 \
+    --reasoning-effort low --max-tokens 256 \
+    --out outputs/judge_2b_train.jsonl
+```
+
+Reglas prácticas:
+
+- `--concurrency` del cliente ≈ `--max-num-seqs` del servidor vLLM. En una DGX
+  Spark, para un MoE grande como gpt-oss-120b usa 4–8; para Qwen 8–32 según
+  memoria y `--max-num-seqs`.
+- El juez hace 5 llamadas por turno y las lanza en paralelo; el semáforo es
+  global, así que `--concurrency` es el total en vuelo, no por fila.
+- Si el modelo es de razonamiento (gpt-oss), el servidor debe arrancar con
+  `--reasoning-parser openai_gptoss` y el cliente con `--reasoning-effort low`.
+  Sin el parser, el reasoning puede colarse en `content` y romper el parseo del
+  1–5.
+- Para Qwen3 con thinking activado por defecto, desactívalo en generación:
+  `--chat-template-args '{"enable_thinking": false}'`. Qwen3.8-27B razona en
+  `xhigh` por defecto, así que sin esto genera muchos más tokens de la cuenta.
+- Ojo con la memoria: Qwen3.8-27B en BF16 pesa ~56 GB y gpt-oss-120b ~65 GB;
+  juntos no caben en los ~121 GB usables de una Spark. Cuantiza el generador
+  (FP8 ~28 GB o NVFP4) o corre los modelos de a uno.
+- Los JSONL se escriben en orden de finalización, no de entrada; la evaluación
+  empareja por `turn_id`. Para runs largos, `--resume` omite lo ya escrito.
+
 ## Notas
 
 - El esquema oficial de submission (JSONL con `turn_id` y `answer`) aún no se ha
