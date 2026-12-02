@@ -37,6 +37,7 @@ generation_lab/
 ├── scripts/
 │   ├── prepare_2b.py   # construye el archivo de prompts (JSONL)
 │   ├── generate.py     # corre la generación -> answers.jsonl
+│   ├── tune_concurrency.py # barre concurrencia y recomienda el óptimo
 │   ├── eval_lexical.py # ROUGE-L / METEOR / BERTScore vs referencia
 │   └── eval_judge.py   # juez LLM en 5 dimensiones
 ├── outputs/            # resultados (gitignored)
@@ -141,6 +142,27 @@ Reglas prácticas:
   (`--no-preflight` lo desactiva); si no conecta, el script aborta con la URL,
   el `request` y la excepción de red subyacente. Los errores por turno se
   limitan con `--max-error-logs` y se resumen por tipo al final.
+
+## Ajuste automático de concurrencia
+
+`scripts/tune_concurrency.py` hace un barrido con los mismos prompts y mide
+turnos/s, tokens/s, p50/p95 y errores por nivel:
+
+```bash
+python scripts/tune_concurrency.py --in outputs/prompts_2b_train.jsonl \
+    --backend vllm --model Qwen/Qwen3.8-27B \
+    --base-url http://127.0.0.1:8000/v1 \
+    --levels 1,2,4,8,16,32 --requests 32 --max-tokens 256 --runs 2
+```
+
+- Usa `--requests` y `--max-tokens` parecidos a tu carga real; con valores
+  juguete el óptimo no se parece al del run completo.
+- `--runs 2` o `3` reduce ruido; `--target-p95 5` descarta niveles lentos y
+  `--json out.json` guarda los resultados.
+- El óptimo del cliente está acotado por `--max-num-seqs` del servidor. Si el
+  mejor nivel es el máximo probado, sube `--max-num-seqs` en vLLM y repite.
+- Mide latencia de servicio, no TTFT/TPOT. Para esos usa `vllm bench serve`
+  (`vllm bench serve --help`) contra el mismo endpoint.
 
 ## Notas
 
