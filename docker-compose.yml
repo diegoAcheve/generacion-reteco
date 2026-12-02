@@ -1,30 +1,31 @@
-services:                                                                                                                     
-  gen:                                                                                                                        
-    image: vllm/vllm-openai:latest                                                                                            
-    command: ["--model", "Qwen/Qwen3.8-27B",                                                                          
-              "--served-model-name", "Qwen/Qwen3.8-27B",                                                              
-              "--port", "8000", "--max-model-len", "120000"]                                                                    
-    ports: ["8000:8000"]                                                                                                      
-    volumes: ["~/.cache/huggingface:/root/.cache/huggingface"]                                                                
-    ipc: host                                                                                                                 
-    deploy:                                                                                                                   
-      resources:                                                                                                              
-        reservations:                                                                                                         
-          devices:                                                                                                            
-            - driver: nvidia                                                               
-              capabilities: [gpu]                                                                                             
-#                                                                                                                              
-#  judge:                                                                                                                      
-#    image: vllm/vllm-openai:latest                                                                                            
-#    command: ["--model", "google/gemma-4-12B-it",                                                                         
-#              "--served-model-name", "google/gemma-4-12B-it",                                                             
-#              "--port", "8000", "--max-model-len", "8192"]                                                                    
-#    ports: ["8001:8000"]                                                                                                      
-#    volumes: ["~/.cache/huggingface:/root/.cache/huggingface"]                                                                
-#    ipc: host                                                                                                                 
-#    deploy:                                                                                                                   
-#      resources:                                                                                                              
-#        reservations:                                                                                                         
-#          devices:                                                                                                            
-#            - driver: nvidia                                                                                               
+services:
+#  gen:
+#    image: vllm/vllm-openai:latest
+#    command: ["--model", "Qwen/Qwen3.8-27B",
+#              "--served-model-name", "Qwen/Qwen3.8-27B",
+#              "--port", "8000", "--max-model-len", "102400"]
+#    ports: ["8000:8000"]
+#    volumes: ["~/.cache/huggingface:/root/.cache/huggingface"]
+#    ipc: host
+#    deploy:
+#      resources:
+#        reservations:
+#          devices:
+#            - driver: nvidia
 #              capabilities: [gpu]
+#                                                                                                                              
+  judge:
+    image: vllm/vllm-openai:latest
+    command: ["--model", "openai/gpt-oss-120b",
+              "--served-model-name", "openai/gpt-oss-120",
+              "--quantization", "mxfp4", "--reasoning-parser", "openai_gptoss",
+              "--port", "8000", "--max-model-len", "102400"]
+    ports: ["8001:8000"]
+    volumes: ["~/.cache/huggingface:/root/.cache/huggingface"]
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              capabilities: [gpu]
