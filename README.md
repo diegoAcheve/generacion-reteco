@@ -136,6 +136,11 @@ Reglas prácticas:
   (FP8 ~28 GB o NVFP4) o corre los modelos de a uno.
 - Los JSONL se escriben en orden de finalización, no de entrada; la evaluación
   empareja por `turn_id`. Para runs largos, `--resume` omite lo ya escrito.
+- `--log-level DEBUG` muestra el endpoint efectivo, cada petición y la cadena
+  de causas de los errores. Antes de empezar se consulta `/v1/models`
+  (`--no-preflight` lo desactiva); si no conecta, el script aborta con la URL,
+  el `request` y la excepción de red subyacente. Los errores por turno se
+  limitan con `--max-error-logs` y se resumen por tipo al final.
 
 ## Notas
 
